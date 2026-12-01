@@ -2357,100 +2357,14 @@ function langButtonsHTML(handler,short){
 
 /*---- Automatic translation of page texts that exactly match a dictionary entry (does not change stored values) ----*/
 const I18N_SKIP_TAGS={SCRIPT:1,STYLE:1,TEXTAREA:1,CODE:1,PRE:1};
-/* Phase 4: fallback translation for static UI phrases that are not exact dictionary keys.
-   Arabic source strings and stored STATE values are NOT modified; only rendered text is replaced. */
-const I18N_WORDS={
-  'إضافة':['Add','Ajouter','Hinzufügen','Aggiungi','追加'], 'تعديل':['Edit','Modifier','Bearbeiten','Modifica','編集'],
-  'حذف':['Delete','Supprimer','Löschen','Elimina','削除'], 'عرض':['View','Afficher','Anzeigen','Visualizza','表示'],
-  'فتح':['Open','Ouvrir','Öffnen','Apri','開く'], 'إغلاق':['Close','Fermer','Schließen','Chiudi','閉じる'],
-  'تنزيل':['Download','Télécharger','Herunterladen','Scarica','ダウンロード'], 'حفظ':['Save','Enregistrer','Speichern','Salva','保存'],
-  'بحث':['Search','Rechercher','Suchen','Cerca','検索'], 'اختيار':['Select','Sélectionner','Auswählen','Seleziona','選択'],
-  'اختر':['Select','Sélectionner','Auswählen','Seleziona','選択'], 'تحديد':['Select','Sélectionner','Auswählen','Seleziona','選択'],
-  'إلغاء':['Cancel','Annuler','Abbrechen','Annulla','キャンセル'], 'اعتماد':['Approve','Approuver','Genehmigen','Approva','承認'],
-  'رفض':['Reject','Refuser','Ablehnen','Rifiuta','却下'], 'إرسال':['Send','Envoyer','Senden','Invia','送信'],
-  'إرسال للمراجعة':['Send for review','Envoyer pour révision','Zur Prüfung senden','Invia per revisione','レビューに送信'],
-  'مراجعة':['Review','Révision','Prüfung','Revisione','レビュー'], 'المراجعة':['Review','Révision','Prüfung','Revisione','レビュー'],
-  'اعتمادات':['Approvals','Approbations','Freigaben','Approvazioni','承認'], 'الاعتمادات':['Approvals','Approbations','Freigaben','Approvazioni','承認'],
-  'اعتماد':['Approval','Approbation','Freigabe','Approvazione','承認'], 'مستند':['Document','Document','Dokument','Documento','文書'], 'مستندات':['Documents','Documents','Dokumente','Documenti','文書'],
-  'مرفق':['Attachment','Pièce jointe','Anhang','Allegato','添付ファイル'], 'المرفق':['Attachment','Pièce jointe','Anhang','Allegato','添付ファイル'],
-  'مرفقات':['Attachments','Pièces jointes','Anhänge','Allegati','添付ファイル'], 'المشروع':['Project','Projet','Projekt','Progetto','プロジェクト'],
-  'مشروع':['Project','Projet','Projekt','Progetto','プロジェクト'], 'المشاريع':['Projects','Projets','Projekte','Progetti','プロジェクト'],
-  'القسم':['Section','Section','Bereich','Sezione','セクション'], 'الأقسام':['Sections','Sections','Bereiche','Sezioni','セクション'],
-  'التخصص':['Discipline','Spécialité','Fachgebiet','Specialità','専門分野'], 'التخصصات':['Disciplines','Spécialités','Fachgebiete','Specialità','専門分野'],
-  'المهندس':['Engineer','Ingénieur','Ingenieur','Ingegnere','技術者'], 'مهندس':['Engineer','Ingénieur','Ingenieur','Ingegnere','技術者'],
-  'مهندسين':['Engineers','Ingénieurs','Ingenieure','Ingegneri','技術者'], 'العمالة':['Labor','Main-d’œuvre','Arbeitskräfte','Manodopera','労務'], 'عمالة':['Labor','Main-d’œuvre','Arbeitskräfte','Manodopera','労務'],
-  'المعدات':['Equipment','Équipements','Geräte','Attrezzature','機器'], 'معدات':['Equipment','Équipements','Geräte','Attrezzature','機器'],
-  'المخزن':['Warehouse','Entrepôt','Lager','Magazzino','倉庫'], 'المخازن':['Warehouses','Entrepôts','Lager','Magazzini','倉庫'],
-  'المشتريات':['Purchases','Achats','Einkäufe','Acquisti','購買'], 'التوريدات':['Supplies','Fournitures','Lieferungen','Forniture','調達'],
-  'الفواتير':['Invoices','Factures','Rechnungen','Fatture','請求書'], 'العقود':['Contracts','Contrats','Verträge','Contratti','契約'],
-  'المستخلصات':['Certificates','Situations','Zahlungszertifikate','Certificati','出来高'], 'الماليات':['Finance','Finances','Finanzen','Finanza','財務'],
-  'المحاسبة':['Accounting','Comptabilité','Buchhaltung','Contabilità','会計'], 'العميل':['Client','Client','Kunde','Cliente','顧客'], 'المقاول':['Contractor','Entrepreneur','Auftragnehmer','Appaltatore','請負業者'],
-  'المورد':['Supplier','Fournisseur','Lieferant','Fornitore','サプライヤー'], 'المسؤول':['Responsible','Responsable','Verantwortlicher','Responsabile','担当者'],
-  'الحالة':['Status','Statut','Status','Stato','状態'], 'قيد التنفيذ':['In progress','En cours','In Bearbeitung','In corso','進行中'],
-  'قيد الاعتماد':['Pending approval','En attente d’approbation','Ausstehende Freigabe','In attesa di approvazione','承認待ち'], 'معتمد':['Approved','Approuvé','Genehmigt','Approvato','承認済み'],
-  'مرفوض':['Rejected','Rejeté','Abgelehnt','Rifiutato','却下'], 'ملغي':['Cancelled','Annulé','Storniert','Annullato','キャンセル済み'],
-  'مهم':['Important','Important','Wichtig','Importante','重要'], 'متوقف':['Stopped','Arrêté','Gestoppt','Fermato','停止'], 'مفعّل':['Enabled','Activé','Aktiviert','Attivato','有効'], 'غير مفعّل':['Disabled','Désactivé','Deaktiviert','Disattivato','無効'],
-  'كل':['All','Tous','Alle','Tutti','すべて'], 'بدون':['Without','Sans','Ohne','Senza','なし'], 'جميع':['All','Tous','Alle','Tutti','すべて'],
-  'نعم':['Yes','Oui','Ja','Sì','はい'], 'لا':['No','Non','Nein','No','いいえ'], 'التالي':['Next','Suivant','Weiter','Avanti','次へ'], 'السابق':['Previous','Précédent','Zurück','Precedente','前へ'],
-  'الاسم':['Name','Nom','Name','Nome','名前'], 'التاريخ':['Date','Date','Datum','Data','日付'], 'الوصف':['Description','Description','Beschreibung','Descrizione','説明'], 'العنوان':['Title','Titre','Titel','Titolo','タイトル'],
-  'النوع':['Type','Type','Typ','Tipo','種類'], 'الأولوية':['Priority','Priorité','Priorität','Priorità','優先度'], 'الموقع':['Location','Emplacement','Standort','Posizione','場所'],
-  'المبلغ':['Amount','Montant','Betrag','Importo','金額'], 'القيمة':['Value','Valeur','Wert','Valore','値'], 'الكمية':['Quantity','Quantité','Menge','Quantità','数量'], 'الوحدة':['Unit','Unité','Einheit','Unità','単位'],
-  'رقم':['Number','Numéro','Nummer','Numero','番号'], 'كود':['Code','Code','Code','Codice','コード'], 'تاريخ':['Date','Date','Datum','Data','日付'], 'اسم':['Name','Nom','Name','Nome','名前'],
-  'تقرير':['Report','Rapport','Bericht','Report','レポート'], 'التقارير':['Reports','Rapports','Berichte','Report','レポート'], 'إعدادات':['Settings','Paramètres','Einstellungen','Impostazioni','設定'], 'إعداد':['Configure','Configurer','Konfigurieren','Configura','設定'],
-  'المستخدم':['User','Utilisateur','Benutzer','Utente','ユーザー'], 'المستخدمين':['Users','Utilisateurs','Benutzer','Utenti','ユーザー'], 'المستخدمون':['Users','Utilisateurs','Benutzer','Utenti','ユーザー'],
-  'مدير':['Manager','Responsable','Manager','Responsabile','管理者'], 'مدير النظام':['System administrator','Administrateur système','Systemadministrator','Amministratore di sistema','システム管理者'],
-  'مدير المشروع':['Project manager','Chef de projet','Projektleiter','Project manager','プロジェクトマネージャー'], 'مدير المشروعات':['Project manager','Directeur de projets','Projektleiter','Direttore dei progetti','プロジェクトマネージャー'],
-  'المدير الإداري':['Administrative manager','Directeur administratif','Verwaltungsleiter','Direttore amministrativo','管理責任者'], 'الاستشاري':['Consultant','Consultant','Berater','Consulente','コンサルタント'],
-  'المكتب الفني':['Technical office','Bureau technique','Technisches Büro','Ufficio tecnico','技術室'], 'الموقع':['Site','Site','Baustelle','Cantiere','現場'], 'الموقع / المنطقة / الدور':['Location / area / floor','Emplacement / zone / niveau','Standort / Bereich / Geschoss','Posizione / area / piano','場所 / エリア / 階'],
-  'البدء':['Start','Début','Beginn','Inizio','開始'], 'الانتهاء':['End','Fin','Ende','Fine','終了'], 'مدة':['Duration','Durée','Dauer','Durata','期間'], 'نسبة':['Percentage','Pourcentage','Prozentsatz','Percentuale','割合'],
-  'ملاحظات':['Notes','Remarques','Anmerkungen','Note','備考'], 'ملاحظة':['Note','Remarque','Hinweis','Nota','注記'], 'تفاصيل':['Details','Détails','Details','Dettagli','詳細'], 'وصف':['Description','Description','Beschreibung','Descrizione','説明'],
-  'المعاينة':['Inspection','Inspection','Inspektion','Ispezione','検査'], 'استلام':['Receipt','Réception','Abnahme','Ricezione','受領'], 'تسليم':['Handover','Remise','Übergabe','Consegna','引渡し'],
-  'صرف':['Disbursement','Paiement','Auszahlung','Erogazione','支出'], 'تحصيل':['Collection','Encaissement','Einzug','Incasso','回収'], 'دفع':['Payment','Paiement','Zahlung','Pagamento','支払い'],
-  'ربط':['Link','Liaison','Verknüpfung','Collegamento','リンク'], 'فصل':['Disconnect','Séparer','Trennen','Scollega','切断'], 'مفصول':['Disconnected','Séparé','Getrennt','Scollegato','切断済み'], 'مربوط':['Linked','Lié','Verknüpft','Collegato','リンク済み'],
-  'كل المشاريع':['All projects','Tous les projets','Alle Projekte','Tutti i progetti','すべてのプロジェクト'], 'كل التصنيفات':['All categories','Toutes les catégories','Alle Kategorien','Tutte le categorie','すべてのカテゴリ'], 'كل التخصصات':['All disciplines','Toutes les spécialités','Alle Fachgebiete','Tutte le specialità','すべての専門分野'],
-  'لا توجد بيانات':['No data available','Aucune donnée','Keine Daten','Nessun dato','データなし'], 'لا توجد مرفقات.':['No attachments.','Aucune pièce jointe.','Keine Anhänge.','Nessun allegato.','添付ファイルはありません。'],
-  'لا توجد مهام.':['No tasks.','Aucune tâche.','Keine Aufgaben.','Nessuna attività.','タスクはありません。'], 'غير متاح':['Unavailable','Indisponible','Nicht verfügbar','Non disponibile','利用不可'], 'غير مختبر':['Not tested','Non testé','Nicht getestet','Non testato','未テスト'],
-  'فشل':['Failed','Échec','Fehlgeschlagen','Fallito','失敗'], 'نجاح':['Success','Succès','Erfolg','Successo','成功'], 'خطأ':['Error','Erreur','Fehler','Errore','エラー'],
-  'مستقلًا':['Standalone','Indépendant','Eigenständig','Autonomo','単独'], 'ناقص':['Missing','Manquant','Fehlend','Mancante','不足'], 'مكرر':['Duplicate','Dupliqué','Duplikat','Duplicato','重複'], 'مستبعد':['Excluded','Exclu','Ausgeschlossen','Escluso','除外'],
-  'الترتيب':['Order','Ordre','Reihenfolge','Ordine','順序'], 'الأحدث أولاً':['Newest first','Les plus récents d’abord','Neueste zuerst','Più recenti prima','新しい順'], 'الأقدم أولاً':['Oldest first','Les plus anciens d’abord','Älteste zuerst','Meno recenti prima','古い順'],
-  'طباعة':['Print','Imprimer','Drucken','Stampa','印刷'], 'للطباعة':['For printing','Pour impression','Zum Drucken','Per la stampa','印刷用'], 'طباعة المحدد':['Print selected','Imprimer la sélection','Auswahl drucken','Stampa selezionati','選択項目を印刷'],
-  'الملاحظات':['Notes','Remarques','Anmerkungen','Note','備考'], 'الاعتماد':['Approval','Approbation','Freigabe','Approvazione','承認'], 'قرار':['Decision','Décision','Entscheidung','Decisione','決定'],
-  'المرحلة':['Phase','Phase','Phase','Fase','フェーズ'], 'مرحلة':['Phase','Phase','Phase','Fase','フェーズ'], 'نشاط':['Activity','Activité','Aktivität','Attività','アクティビティ'], 'أنشطة':['Activities','Activités','Aktivitäten','Attività','アクティビティ'],
-  'بند':['Item','Article','Position','Voce','項目'], 'بنود':['Items','Articles','Positionen','Voci','項目'], 'المعتمد':['Approver','Approbateur','Genehmiger','Approvante','承認者'],
-  'حفظ PDF':['Save PDF','Enregistrer PDF','PDF speichern','Salva PDF','PDF保存'], 'شركة':['Company','Entreprise','Unternehmen','Azienda','会社'], 'الفروع':['Branches','Agences','Niederlassungen','Filiali','支店'],
-  'الشركة والفروع':['Company and branches','Entreprise et agences','Unternehmen und Niederlassungen','Azienda e filiali','会社と支店'],
-  'إدارة المبيعات':['Sales management','Gestion des ventes','Vertriebsmanagement','Gestione vendite','営業管理'], 'خدمة العملاء':['Customer service','Service client','Kundendienst','Servizio clienti','顧客サービス'],
-  'عقود المبيعات':['Sales contracts','Contrats de vente','Verkaufsverträge','Contratti di vendita','販売契約'], 'الموارد البشرية':['Human resources','Ressources humaines','Personalwesen','Risorse umane','人事'],
-  'التخطيط والبرنامج الزمني':['Planning and schedule','Planification et calendrier','Planung und Terminplan','Pianificazione e programma','計画と工程'], 'التنفيذ ومتابعة الموقع':['Execution and site monitoring','Exécution et suivi du site','Ausführung und Baustellenüberwachung','Esecuzione e monitoraggio del cantiere','施工・現場監視'],
-  'طلبات الاستلام والتسليم':['Handover requests','Demandes de réception et de remise','Übergabeanfragen','Richieste di consegna','引渡し依頼'], 'إدارة المستندات والرسومات':['Document and drawing management','Gestion des documents et dessins','Dokumenten- und Zeichnungsverwaltung','Gestione documenti e disegni','文書・図面管理'],
-  'المراسلات والخطابات':['Correspondence and letters','Correspondance et lettres','Korrespondenz und Schreiben','Corrispondenza e lettere','通信・書簡'], 'الأوامر التغييرية':['Change orders','Ordres de modification','Änderungsaufträge','Ordini di modifica','変更指示'],
-  'المخاطر':['Risks','Risques','Risiken','Rischi','リスク'], 'التسليم والصيانة بعد التسليم':['Handover and post-handover maintenance','Remise et maintenance après remise','Übergabe und Wartung danach','Consegna e manutenzione post-consegna','引渡し・引渡し後保守'],
-  'التقارير التنفيذية':['Executive reports','Rapports de direction','Managementberichte','Report direzionali','経営レポート'], 'المهام الوظيفية':['Job tasks','Tâches professionnelles','Aufgaben','Mansioni','職務タスク'],
-  'إجراءات العمل':['Work procedures','Procédures de travail','Arbeitsabläufe','Procedure operative','作業手順'], 'الرسومات':['Drawings','Dessins','Zeichnungen','Disegni','図面'], 'التصميمات الهندسية':['Engineering designs','Conceptions techniques','Planungsleistungen','Progettazioni ingegneristiche','エンジニアリング設計'],
-  'الإنشائي':['Structural','Structurel','Tragwerk','Strutturale','構造'], 'المعماري':['Architectural','Architectural','Architektonisch','Architettonico','建築'], 'الكهربائي':['Electrical','Électrique','Elektrisch','Elettrico','電気'], 'الميكانيكي':['Mechanical','Mécanique','Mechanisch','Meccanico','機械'], 'الصحي':['Plumbing','Sanitaire','Sanitär','Idraulico','衛生'],
-  'الحريق':['Fire protection','Incendie','Brandschutz','Antincendio','消防'], 'المديرين':['Managers','Directeurs','Manager','Direttori','管理者'], 'تخصصات':['Disciplines','Spécialités','Fachgebiete','Specialità','専門分野']
-};
-function i18nWordFallback(text){
-  if(!text||currentLang==='ar') return null;
-  const idx=I18N_IDX[currentLang];
-  let out=text, changed=false;
-  const keys=Object.keys(I18N_UI).concat(Object.keys(I18N_WORDS)).filter(k=>k&&/[\u0600-\u06FF]/.test(k)).sort((a,b)=>b.length-a.length);
-  for(const k of keys){
-    if(!out.includes(k)) continue;
-    const v=I18N_UI[k]?.[idx] || I18N_WORDS[k]?.[idx];
-    if(v){ out=out.split(k).join(v); changed=true; }
-  }
-  return changed?out:null;
-}
 function i18nTr(txt){
   if(!txt) return null;
   const m=/^(\s*)([\s\S]*?)([\s:*：]*)$/.exec(txt); if(!m||!m[2]) return null;
   let u=I18N_UI[m[2]];
-  if(!u){
+  if(!u){ // composed text: "Label (3)" / "Label [3]" -> translate the label, keep the count
     const p=/^([\s\S]*?)\s*([(\[]\s*[0-9.,\u0660-\u0669]+\s*[)\]])$/.exec(m[2]);
     if(p&&I18N_UI[p[1]]){ const v2=I18N_UI[p[1]][I18N_IDX[currentLang]]; return v2?m[1]+v2+' '+p[2]+m[3]:null; }
-    const fb=i18nWordFallback(m[2]);
-    return fb?m[1]+fb+m[3]:null;
+    return null;
   }
   const v=u[I18N_IDX[currentLang]]; return v?m[1]+v+m[3]:null;
 }
