@@ -1,0 +1,21 @@
+services:
+  epms-api:
+    build: .
+    container_name: epms-v35-api
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      EPMS_ADMIN_USER: ${EPMS_ADMIN_USER:-admin}
+      EPMS_ADMIN_PASSWORD: ${EPMS_ADMIN_PASSWORD:?Set a strong EPMS_ADMIN_PASSWORD in .env}
+      EPMS_BOOTSTRAP_COMPANY: ${EPMS_BOOTSTRAP_COMPANY:-Benaa Misr}
+      EPMS_CORS_ORIGIN: ${EPMS_CORS_ORIGIN:-http://localhost:8080}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    volumes:
+      - epms_data:/data
+volumes:
+  epms_data:
