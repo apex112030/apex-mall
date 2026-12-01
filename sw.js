@@ -1,4 +1,4 @@
-const CACHE = 'epms-v26-i18n-phase3b';
+const CACHE = 'epms-v26-i18n-phase4';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {
