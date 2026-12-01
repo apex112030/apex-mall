@@ -5,7 +5,6 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 from pathlib import Path
 
-APP_DIR=Path(__file__).resolve().parent
 DB=Path(os.environ.get('EPMS_DB','/data/epms_v34.sqlite3'))
 DB.parent.mkdir(parents=True,exist_ok=True)
 BOOT_USER=os.environ.get('EPMS_ADMIN_USER','admin')
@@ -28,7 +27,6 @@ def init():
   CREATE TABLE IF NOT EXISTS approvals(id INTEGER PRIMARY KEY, company_id INTEGER NOT NULL, record_id INTEGER NOT NULL REFERENCES records(id), step_no INTEGER NOT NULL, approver_role TEXT NOT NULL, decision TEXT DEFAULT 'pending', comment TEXT, decided_by INTEGER, decided_at INTEGER);
   CREATE TABLE IF NOT EXISTS sequences(company_id INTEGER NOT NULL, prefix TEXT NOT NULL, year INTEGER NOT NULL, last_no INTEGER NOT NULL, PRIMARY KEY(company_id,prefix,year));
   CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, user_id INTEGER, company_id INTEGER, action TEXT, entity TEXT, entity_id INTEGER, details TEXT, created_at INTEGER);
-  CREATE TABLE IF NOT EXISTS app_state(company_id INTEGER NOT NULL, state_key TEXT NOT NULL, value_json TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1, updated_by INTEGER, updated_at INTEGER NOT NULL, PRIMARY KEY(company_id,state_key));
   CREATE INDEX IF NOT EXISTS ix_records_scope ON records(company_id,project_id,kind);
   CREATE INDEX IF NOT EXISTS ix_approvals_record ON approvals(record_id,step_no);''')
   if BOOT_PASS and not c.execute('SELECT 1 FROM users WHERE username=?',(BOOT_USER,)).fetchone():
@@ -43,16 +41,12 @@ def audit(c,u,company,action,entity,eid,details=''):
 def clean_user(r): return {k:r[k] for k in ('id','username','role','company_id','partner_id')}
 
 class API(BaseHTTPRequestHandler):
- server_version='EPMS-V35'
+ server_version='EPMS-V34'
  def log_message(self,*a): pass
  def sendj(self,status,obj):
-  b=json.dumps(obj,ensure_ascii=False).encode(); self.send_response(status); self.send_header('Content-Type','application/json; charset=utf-8'); self.send_header('Content-Length',str(len(b))); self.send_header('Access-Control-Allow-Origin',os.environ.get('EPMS_CORS_ORIGIN','http://localhost:8080')); self.send_header('Vary','Origin'); self.send_header('Access-Control-Allow-Headers','Content-Type, Authorization'); self.send_header('Access-Control-Allow-Methods','GET, POST, PUT, DELETE, OPTIONS'); self.end_headers();
-  try:self.wfile.write(b)
-  except (BrokenPipeError,ConnectionResetError):pass
+  b=json.dumps(obj,ensure_ascii=False).encode(); self.send_response(status); self.send_header('Content-Type','application/json; charset=utf-8'); self.send_header('Content-Length',str(len(b))); self.send_header('Access-Control-Allow-Origin',os.environ.get('EPMS_CORS_ORIGIN','http://localhost:8080')); self.send_header('Vary','Origin'); self.send_header('Access-Control-Allow-Headers','Content-Type, Authorization'); self.send_header('Access-Control-Allow-Methods','GET, POST, PUT, DELETE, OPTIONS'); self.end_headers(); self.wfile.write(b)
  def body(self):
-  n=int(self.headers.get('Content-Length','0'));
-  if n>15_000_000: raise ValueError('حجم الطلب يتجاوز 15 ميجابايت')
-  return json.loads(self.rfile.read(n) or b'{}')
+  n=int(self.headers.get('Content-Length','0')); return json.loads(self.rfile.read(min(n,1_000_000)) or b'{}')
  def auth(self,c):
   token=self.headers.get('Authorization','').removeprefix('Bearer ').strip()
   if not token:return None
@@ -68,17 +62,7 @@ class API(BaseHTTPRequestHandler):
   try:
    p=urlparse(self.path); path=p.path.strip('/').split('/'); q=parse_qs(p.query); data=self.body() if method in ('POST','PUT') else {}
    with conn() as c:
-    if path==['health']: return self.sendj(200,{'ok':True,'service':'EPMS V35 Central API','database':'sqlite','features':['app-state','revision-control','migration','static-pwa']})
-    if method=='GET' and (self.path=='/' or self.path=='/index.html' or self.path.startswith('/icons/') or self.path in ('/manifest.webmanifest','/sw.js')):
-     rel='index.html' if self.path in ('/','/index.html') else self.path.lstrip('/')
-     target=(APP_DIR/rel).resolve()
-     if APP_DIR.resolve() not in target.parents and target!=APP_DIR.resolve(): return self.sendj(403,{'error':'غير مصرح'})
-     if not target.is_file(): return self.sendj(404,{'error':'الملف غير موجود'})
-     raw=target.read_bytes(); ctype='text/html; charset=utf-8' if target.suffix=='.html' else ('application/manifest+json' if target.suffix=='.webmanifest' else ('application/javascript; charset=utf-8' if target.suffix=='.js' else 'image/png'))
-     self.send_response(200); self.send_header('Content-Type',ctype); self.send_header('Content-Length',str(len(raw))); self.send_header('Cache-Control','no-cache'); self.end_headers();
-     try:self.wfile.write(raw)
-     except (BrokenPipeError,ConnectionResetError):pass
-     return
+    if path==['health']: return self.sendj(200,{'ok':True,'service':'EPMS V34 Central API','database':'sqlite'})
     if path==['api','v1','auth','login'] and method=='POST':
      r=c.execute('SELECT * FROM users WHERE username=? AND active=1',(str(data.get('username','')),)).fetchone()
      if not r or not hmac.compare_digest(hashlib.pbkdf2_hmac('sha256',str(data.get('password','')).encode(),bytes.fromhex(r['salt']),240000).hex(),r['password_hash']): return self.sendj(401,{'error':'بيانات الدخول غير صحيحة'})
@@ -117,29 +101,6 @@ class API(BaseHTTPRequestHandler):
        if not username or len(password)<12 or role not in ('admin','manager','engineer','finance','procurement','viewer','partner'): return self.sendj(400,{'error':'اسم المستخدم مطلوب وكلمة المرور 12 حرفاً على الأقل ودور صالح'})
        salt=secrets.token_bytes(16); ph=hashlib.pbkdf2_hmac('sha256',password.encode(),salt,240000).hex()
        cur=c.execute('INSERT INTO users(username,password_hash,salt,role,company_id,partner_id,created_at) VALUES(?,?,?,?,?,?,?)',(username,ph,salt.hex(),role,company,data.get('partner_id'),int(time.time()))); audit(c,u,company,'create','users',cur.lastrowid,username); return self.sendj(201,{'id':cur.lastrowid})
-     if resource=='state':
-      if u['role']=='partner': return self.sendj(403,{'error':'بوابة الشريك لا تتيح مخزن بيانات النظام'})
-      if len(path)==3 and method=='GET':
-       rows=c.execute('SELECT state_key,revision,updated_at FROM app_state WHERE company_id=? ORDER BY state_key',(company,)).fetchall()
-       return self.sendj(200,[dict(x) for x in rows])
-      if len(path)>=4:
-       key='/'.join(path[3:])
-       if not key or len(key)>240 or any(ord(ch)<32 for ch in key): return self.sendj(400,{'error':'مفتاح بيانات غير صالح'})
-       if method=='GET':
-        row=c.execute('SELECT value_json,revision,updated_at FROM app_state WHERE company_id=? AND state_key=?',(company,key)).fetchone()
-        if not row:return self.sendj(200,{'found':False,'key':key,'revision':0,'value':None})
-        return self.sendj(200,{'found':True,'key':key,'revision':row['revision'],'updated_at':row['updated_at'],'value':json.loads(row['value_json'])})
-       if method=='PUT':
-        raw=json.dumps(data.get('value'),ensure_ascii=False,separators=(',',':'))
-        if len(raw.encode('utf-8'))>12_000_000:return self.sendj(413,{'error':'حجم البيانات أكبر من الحد المسموح'})
-        old=c.execute('SELECT revision FROM app_state WHERE company_id=? AND state_key=?',(company,key)).fetchone()
-        current=old['revision'] if old else 0
-        expected=data.get('expected_revision')
-        if expected is not None and int(expected)!=current:return self.sendj(409,{'error':'تعارض تحديث: توجد نسخة أحدث على الخادم','current_revision':current})
-        rev=current+1; now=int(time.time())
-        c.execute('INSERT INTO app_state(company_id,state_key,value_json,revision,updated_by,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(company_id,state_key) DO UPDATE SET value_json=excluded.value_json,revision=excluded.revision,updated_by=excluded.updated_by,updated_at=excluded.updated_at',(company,key,raw,rev,u['id'],now))
-        audit(c,u,company,'state_write','app_state',None,key[:500])
-        return self.sendj(200,{'ok':True,'key':key,'revision':rev,'updated_at':now})
      if resource=='records':
       if method=='GET':
        rows=c.execute('SELECT * FROM records WHERE company_id=? AND (? IS NULL OR partner_id=?) ORDER BY id DESC',(company,None if u['role']!='partner' else u['partner_id'],None if u['role']!='partner' else u['partner_id'])).fetchall(); out=[]
@@ -178,4 +139,4 @@ class API(BaseHTTPRequestHandler):
 
 if __name__=='__main__':
  if not BOOT_PASS: raise SystemExit('Set EPMS_ADMIN_PASSWORD before starting; refusing insecure default.')
- init(); host=os.environ.get('EPMS_HOST','0.0.0.0'); port=int(os.environ.get('EPMS_PORT','8080')); print(f'EPMS V35 API listening on {host}:{port}; DB={DB}'); ThreadingHTTPServer((host,port),API).serve_forever()
+ init(); host=os.environ.get('EPMS_HOST','0.0.0.0'); port=int(os.environ.get('EPMS_PORT','8080')); print(f'EPMS V34 API listening on {host}:{port}; DB={DB}'); ThreadingHTTPServer((host,port),API).serve_forever()

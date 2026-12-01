@@ -438,10 +438,6 @@ const DB_GUARDED = new Set();
 let DB_LOADING = false;
 
 async function dbGet(key, fallback){
-  if(window.EPMS_V35_STORE?.isActive()){
-    try{const r=await window.EPMS_V35_STORE.get(nsKey(key)); if(r.found){DB_LOAD_FAILED.delete(key);return r.value;} DB_LOAD_FAILED.delete(key);return fallback;}
-    catch(e){console.error('V35 central read failed',key,e);DB_LOAD_FAILED.add(key);return fallback;}
-  }
   if(!supabaseClient) return fallback;
   try{
     const nk = nsKey(key);
@@ -465,10 +461,6 @@ async function dbGet(key, fallback){
   }catch(e){ console.error('load error', key, e); DB_LOAD_FAILED.add(key); return fallback; }
 }
 async function dbSet(key, value){
-  if(window.EPMS_V35_STORE?.isActive()){
-    if(DB_GUARDED.has(key) && (DB_LOAD_FAILED.has(key) || (DB_LOADING && !DB_LOADED.has(key)))){alert('لم يتم الحفظ حفاظاً على البيانات: بيانات هذا القسم لم تُحمَّل بالكامل بعد.');return false;}
-    try{return await window.EPMS_V35_STORE.put(nsKey(key),value);}catch(e){console.error('V35 central write failed',key,e);alert('تعذر الحفظ في الخادم المركزي: '+(e.message||e));return false;}
-  }
   if(!supabaseClient){ alert('قاعدة البيانات غير متصلة بعد.'); return; }
   // Protection: never write to a key whose read failed or did not finish loading (avoids wiping real data with an empty value)
   if(DB_GUARDED.has(key) && (DB_LOAD_FAILED.has(key) || (DB_LOADING && !DB_LOADED.has(key)))){
@@ -8540,8 +8532,6 @@ const btn=d.createElement('button');btn.id='epmsV33Button';btn.textContent='V33 
 })(window,document);
 </script>
 
-
-
 </body></html>`);
   w.document.close();
 }
@@ -8626,8 +8616,6 @@ const api={version:'33.0.0',data,add,update,remove,exportData,open};w.EPMS_V33=a
 const btn=d.createElement('button');btn.id='epmsV33Button';btn.textContent='V33 | بوابة الشركاء والشركات';btn.style.cssText='position:fixed;bottom:246px;left:16px;z-index:9997;padding:10px 14px;border-radius:10px;border:1px solid #777;background:#174f75;color:#fff;font-weight:700;box-shadow:0 3px 12px #0003';btn.onclick=open;const mount=()=>{if(d.body&&!$('epmsV33Button'))d.body.appendChild(btn)};if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',mount);else mount();
 })(window,document);
 </script>
-
-
 
 </body></html>`); w.document.close();
 }
@@ -11263,8 +11251,6 @@ const btn=d.createElement('button');btn.id='epmsV33Button';btn.textContent='V33 
 })(window,document);
 </script>
 
-
-
 </body></html>`);
   w.document.close();
 }
@@ -11964,7 +11950,7 @@ setInterval(()=>{
 
 hydrateCustomModules();
 if(typeof refreshCustomSuggestions==='function'){}
-setTimeout(()=>boot(),0); // V35: wait for the central repository adapter to register before loading data
+boot();
 </script>
 
 <style>
@@ -12323,47 +12309,5 @@ const btn=d.createElement('button');btn.id='epmsV33Button';btn.textContent='V33 
 })(window,document);
 </script>
 
-
-
-<script>
-/* EPMS V35 — central repository integration, safe staged migration, revision checks. */
-(function(w,d){'use strict';if(w.EPMS_V35_STORE)return;
-const K={url:'epms_v35_api_url',token:'epms_v35_api_token',active:'epms_v35_api_active',user:'epms_v35_api_user',rev:'epms_v35_revisions'};
-const getLS=k=>{try{return localStorage.getItem(k)||''}catch(_){return ''}},setLS=(k,v)=>localStorage.setItem(k,v), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let busy=false;
-function base(){return getLS(K.url).trim().replace(/\/$/,'')}
-function token(){return getLS(K.token)}
-function isActive(){return getLS(K.active)==='1'&&!!token()&&!!base()}
-async function request(path,opts={}){const b=base();if(!b)throw Error('أدخل عنوان الخادم أولاً.');const headers={'Content-Type':'application/json',...(opts.headers||{})};if(token())headers.Authorization='Bearer '+token();let res;try{res=await fetch(b+path,{...opts,headers,cache:'no-store'})}catch(e){throw Error('تعذر الوصول إلى الخادم. تحقق من الشبكة وعنوان الخادم وHTTPS.')};let data={};try{data=await res.json()}catch(_){}if(!res.ok)throw Error(data.error||('HTTP '+res.status));return data}
-async function health(){return request('/health',{headers:{}})}
-async function login(username,password){const r=await request('/api/v1/auth/login',{method:'POST',body:JSON.stringify({username,password}),headers:{}});setLS(K.token,r.token);setLS(K.user,JSON.stringify(r.user));setLS(K.active,'0');return r}
-async function get(key){const r=await request('/api/v1/state/'+encodeURIComponent(key),{method:'GET'});const rev=JSON.parse(getLS(K.rev)||'{}');rev[key]=r.revision||0;setLS(K.rev,JSON.stringify(rev));return r}
-async function put(key,value){const revs=JSON.parse(getLS(K.rev)||'{}');const expected=Number(revs[key]||0);const r=await request('/api/v1/state/'+encodeURIComponent(key),{method:'PUT',body:JSON.stringify({value,expected_revision:expected})});revs[key]=r.revision;setLS(K.rev,JSON.stringify(revs));return true}
-const sectionKeys=['users','branding','partiesDirectory','accountingEntries','finBudgets','chartOfAccounts','fixedAssets','paymentRequests','advancesLoans','advancePayments','cashExpenses','paymentOrders','bankTransfers','approvalPolicies','approvalWorkflows','specialties','menuVisibility','siteIncidents','projects','phases','siteReports','techOffice','warehouseItems','warehouseTx','finance','extracts','contracts','company','planning','siteExecution','engineersList','labor','equipment','boq','purchases','suppliers','deliveries','warehousesLoc','invoices','accounting','disbursements','qaqc','hse','documents','correspondence','changeOrders','claims','risks','handoverRequests','handoverInspections','handoverPunchList','handoverApprovals','handoverCloseouts','finalHandover','postHandoverMaint','execReports','consultantExtracts','consultantDirectives','contractorRequests','jobTasks','hrEmployees','hrOrganization','hrRecruitment','hrAttendance','hrLeaves','hrTraining','hrEvaluations','hrPayroll','hrProjectAssignments','hrDisciplinary','hrExit','customModuleDefs','epms_v33_portal_data','epms_v29_cost_contract_data','epms_v30_field_performance_data'];
-async function readSupabase(key){try{if(!w.supabaseClient)return {found:false};const nk=(typeof w.nsKey==='function'?w.nsKey(key):'v2__'+key);const r=await w.supabaseClient.from('erp_data').select('value').eq('key',nk).maybeSingle();if(r.error)throw r.error;if(r.data)return {found:true,value:r.data.value};const old=await w.supabaseClient.from('erp_data').select('value').eq('key',key).maybeSingle();if(old.error)throw old.error;return old.data?{found:true,value:old.data.value}:{found:false};}catch(e){return {found:false,error:e.message||String(e)}}}
-function localSnapshot(){const o={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&!k.startsWith('epms_v35_')&&!k.includes('token'))o[k]=localStorage.getItem(k)}return o}
-async function migrate(){if(busy)throw Error('توجد عملية أخرى قيد التنفيذ.');busy=true;const report={copied:0,skipped:0,localCopied:0,failed:[],startedAt:new Date().toISOString()};try{
- for(const key of sectionKeys){try{const existing=await get(nsKey(key));if(existing.found){report.skipped++;continue;}const src=await readSupabase(key);if(src.found){await put(nsKey(key),src.value);report.copied++;}}catch(e){report.failed.push({key,error:e.message})}}
- const local=localSnapshot();for(const [key,raw] of Object.entries(local)){if(sectionKeys.includes(key))continue;try{const existing=await get('local/'+key);if(existing.found){report.skipped++;continue;}let val;try{val=JSON.parse(raw)}catch(_){val={_raw:raw}}await put('local/'+key,val);report.localCopied++;}catch(e){report.failed.push({key,error:e.message})}}
- report.finishedAt=new Date().toISOString();return report;
- }finally{busy=false}}
-function downloadBackup(){const data={format:'EPMS-V35-BROWSER-BACKUP',createdAt:new Date().toISOString(),localStorage:localSnapshot()};const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=d.createElement('a');a.href=u;a.download='EPMS_V35_LOCAL_BACKUP_'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)}
-function panel(){let box=d.getElementById('epmsV35Panel');if(!box){box=d.createElement('div');box.id='epmsV35Panel';box.style.cssText='position:fixed;inset:4vh 3vw;z-index:100100;background:var(--card,#fff);color:var(--text,#222);border:1px solid #789;border-radius:14px;box-shadow:0 12px 50px #0008;padding:18px;overflow:auto';d.body.appendChild(box)}renderPanel()}
-function renderPanel(msg=''){const box=d.getElementById('epmsV35Panel');if(!box)return;const active=isActive(),api=base(),user=(()=>{try{return JSON.parse(getLS(K.user)||'null')}catch(_){return null}})();box.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><h2 style="margin:0">EPMS V35 — ربط النظام بقاعدة البيانات المركزية</h2><small>ربط جميع أقسام النظام عبر API مع ترحيل آمن دون حذف النسخة المحلية</small></div><button id="v35close" class="btn btn-ghost">إغلاق</button></div>
-<div class="panel" style="padding:14px;margin-top:12px"><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><span style="padding:6px 10px;border-radius:20px;background:${active?'#d1fae5':'#fff3cd'};color:#222">${active?'● الاتصال المركزي مفعّل':'● الاتصال المركزي غير مفعّل'}</span><span>المستخدم المركزي: ${esc(user?.username||'غير مسجل')}</span></div>
-<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:12px"><label>عنوان الخادم المركزي<input id="v35url" style="width:100%;padding:10px" placeholder="https://epms.example.com" value="${esc(api)}"></label><label>اسم مستخدم الخادم<input id="v35username" style="width:100%;padding:10px" autocomplete="username" placeholder="admin"></label><label>كلمة مرور الخادم<input id="v35password" type="password" style="width:100%;padding:10px" autocomplete="current-password" placeholder="كلمة مرور حساب API"></label></div>
-<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button id="v35health" class="btn btn-ghost">اختبار الاتصال</button><button id="v35login" class="btn btn-primary">تسجيل الدخول للخادم</button><button id="v35migrate" class="btn btn-ghost" ${token()?'':'disabled'}>ترحيل البيانات الحالية</button><button id="v35activate" class="btn btn-primary" ${token()?'':'disabled'}>تفعيل المركزي وإعادة التحميل</button><button id="v35disable" class="btn btn-ghost">إيقاف المركزي</button><button id="v35backup" class="btn btn-ghost">نسخة احتياطية محلية</button></div>
-<div style="margin-top:12px;font-size:13px;line-height:1.8">مهم: أدخل عنوان الخادم مثل <b>http://localhost:8080</b> عند العمل على جهاز الخادم نفسه، أو عنوان HTTPS المنشور للشبكة. تسجيل دخول API منفصل عن حساب دخول شاشة EPMS. لا تفعّل المركزي قبل ترحيل بياناتك والتحقق من نجاح الترحيل. عند تفعيل المركزي تصبح عمليات حفظ وقراءة أقسام النظام على الخادم.</div></div><div id="v35result" class="panel" style="padding:12px;margin-top:12px;white-space:pre-wrap;overflow-wrap:anywhere">${esc(msg||'جاهز.')}</div>`;
- box.querySelector('#v35close').onclick=()=>box.remove();box.querySelector('#v35url').onchange=e=>setLS(K.url,e.target.value.trim().replace(/\/$/,''));
- box.querySelector('#v35health').onclick=async()=>{try{setLS(K.url,box.querySelector('#v35url').value.trim().replace(/\/$/,''));const h=await health();box.querySelector('#v35result').textContent='نجح الاتصال: '+JSON.stringify(h,null,2)}catch(e){box.querySelector('#v35result').textContent='فشل الاتصال: '+e.message}};
- box.querySelector('#v35login').onclick=async()=>{try{setLS(K.url,box.querySelector('#v35url').value.trim().replace(/\/$/,''));const r=await login(box.querySelector('#v35username').value,box.querySelector('#v35password').value);box.querySelector('#v35result').textContent='تم تسجيل الدخول إلى API بنجاح. الشركة: '+r.user.company_id+' — الدور: '+r.user.role+'. الخطوة التالية: ترحيل البيانات.';renderPanel(box.querySelector('#v35result').textContent)}catch(e){box.querySelector('#v35result').textContent='تعذر تسجيل الدخول: '+e.message}};
- box.querySelector('#v35migrate').onclick=async()=>{if(!confirm('سيتم نسخ بيانات أقسام النظام من قاعدة Supabase الحالية (إن كانت متاحة) ومن التخزين المحلي إلى الخادم V35. لن يتم حذف أو تعديل المصدر. هل تريد المتابعة؟'))return;const out=box.querySelector('#v35result');out.textContent='جاري الترحيل… لا تغلق الصفحة.';try{const r=await migrate();out.textContent='اكتمل الترحيل الآمن:\n'+JSON.stringify(r,null,2)+'\n\nتحقق من عدد السجلات والأقسام قبل التفعيل.'}catch(e){out.textContent='فشل الترحيل: '+e.message}};
- box.querySelector('#v35activate').onclick=async()=>{try{const u=await get(nsKey('users'));if(!u.found||!Array.isArray(u.value)||!u.value.length){box.querySelector('#v35result').textContent='تم منع التفعيل حفاظاً على الدخول: لم يتم العثور على قائمة مستخدمي EPMS ضمن البيانات المرحّلة. ارجع إلى النظام القديم، سجّل الدخول وتأكد من وجود مستخدمين محفوظين، ثم أعد الترحيل.';return;}}catch(e){box.querySelector('#v35result').textContent='تعذر التحقق من قائمة المستخدمين: '+e.message;return;}if(!confirm('هل تحققت من اكتمال الترحيل؟ سيتم تحويل قراءات وحفظ أقسام EPMS إلى الخادم المركزي. احتفظ بنسخة احتياطية أولاً.'))return;setLS(K.active,'1');location.reload()};
- box.querySelector('#v35disable').onclick=()=>{setLS(K.active,'0');box.querySelector('#v35result').textContent='تم إيقاف استخدام الخادم المركزي في هذا المتصفح. لم يتم حذف بيانات الخادم.'};box.querySelector('#v35backup').onclick=downloadBackup;
-}
-const api={isActive,health,login,get,put,migrate,downloadBackup,open:panel,logout(){setLS(K.active,'0');localStorage.removeItem(K.token);localStorage.removeItem(K.user)}};w.EPMS_V35_STORE=api;
-const btn=d.createElement('button');btn.id='epmsV35Button';btn.type='button';btn.textContent='V35 | قاعدة البيانات المركزية';btn.title='إعداد الاتصال المركزي وترحيل البيانات';btn.style.cssText='position:fixed;bottom:292px;left:16px;z-index:9999;padding:10px 14px;border-radius:10px;border:1px solid #777;background:#633b85;color:#fff;font-weight:700;box-shadow:0 3px 12px #0003';btn.onclick=panel;const mount=()=>{if(d.body&&!d.getElementById(btn.id))d.body.appendChild(btn)};if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',mount);else mount();
-})(window,document);
-</script>
 </body>
 </html>

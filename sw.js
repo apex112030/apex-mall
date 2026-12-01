@@ -1,4 +1,4 @@
-const CACHE = 'epms-v35-central-integration';
+const CACHE = 'epms-v32-document-control';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './sw.js'];
 
 self.addEventListener('install', e => {
@@ -12,7 +12,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   // never cache database/API traffic
-  if (url.hostname.endsWith('supabase.co') || url.pathname.startsWith('/api/')) return;
+  if (url.hostname.endsWith('supabase.co')) return;
   // pages: network first, fall back to cache when offline
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).then(r => { const cp = r.clone(); caches.open(CACHE).then(c => c.put('./index.html', cp)); return r; })
